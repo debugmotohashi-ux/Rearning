@@ -1,12 +1,12 @@
 /* Rearning offline app shell */
 const CACHE_PREFIX = 'rearning-';
-const CACHE_NAME = 'rearning-hokkaido-v3.0.0';
+const CACHE_NAME = 'rearning-hokkaido-v3.1.1';
 const scope = new URL(self.registration.scope);
 const assetPaths = [
   'index.html',
-  'rearning.css?v=3.0.0',
-  'campaigns.js?v=3.0.0',
-  'library.js?v=3.0.0',
+  'rearning.css?v=3.1.1',
+  'campaigns.js?v=3.1.1',
+  'library.js?v=3.1.1',
   'manifest.webmanifest',
   'icon-192.png',
   'icon-512.png',

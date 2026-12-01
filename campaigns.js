@@ -9,9 +9,18 @@ const ReearningContent = (() => {
   const ymobile = 'https://www.softbank.jp/corp/news/press/sbkk/2026/20261116_01/';
   const launch = '2026-12-01';
 
+  const types = {
+    plan: 'プラン', campaign: 'キャンペーン', knowledge: '知識', service: 'サービス・手続き'
+  };
+  const topics = {
+    au: 'au', uq: 'UQ mobile', card: 'クレカ', electricity: 'でんき',
+    hikari: 'ひかりプラス', jcom: 'J:COM', gas: 'ガス', other: '他社携帯'
+  };
+
   const articles = [
     {
       id: 'uq-gold', brand: 'UQ mobile', category: 'price', updated: launch, start: '2026-06-25',
+      type: 'campaign', topics: ['uq', 'card'],
       title: 'UQコミコミおトク割とゴールドカード',
       summary: '対象の初回加入なら最大13カ月は月3,168円。14カ月目以降は、カードの条件で月額が変わります。',
       facts: [['最大13カ月', '月3,168円'], ['14カ月目以降', '月3,168円／3,828円'], ['カード年会費', '11,000円']],
@@ -35,6 +44,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'au-u18', brand: 'au', category: 'family', updated: launch, start: launch,
+      type: 'campaign', topics: ['au'],
       title: 'au U18応援キャンペーン',
       summary: '5〜18歳が対象期間に加入すると、安い料金帯が通常の3GBから10GBまでに広がります。',
       facts: [['10GBまで・割引前', '月2,398円'], ['3つの割引すべて適用', '月1,078円'], ['キャンペーンの適用', '23歳になる月まで']],
@@ -55,6 +65,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'au-thanks', brand: 'au', category: 'device', updated: launch, start: launch, end: '2027-03-31',
+      type: 'campaign', topics: ['au'],
       title: 'ずっとauでありがとう割',
       summary: 'au契約が10年1カ月目以降で、今の機種が4カ月目以降。対象機種へ替えると店頭で最大5,500円引き。',
       facts: [['店頭', '最大5,500円引き'], ['オンライン', 'au PAY 残高5,500円相当'], ['受付終了', '2027年3月31日']],
@@ -69,6 +80,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'au-smart-start', brand: 'au', category: 'price', updated: launch, start: launch,
+      type: 'campaign', topics: ['au', 'card'],
       title: 'auスマートバリュー スタート割',
       summary: '対象の自宅サービスを新たに登録してマネ活2へ。翌月から1年間、スマホ料金が月1,650円引き。',
       facts: [['月額の割引', '1,650円 × 1年間'], ['割引後のプラン請求例', '月6,578円'], ['最大還元込みの実質例', '月1,878円']],
@@ -89,6 +101,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'au-gold-device', brand: 'au', category: 'device', updated: launch, start: '2026-09-18',
+      type: 'campaign', topics: ['au', 'card'],
       title: '機種変更ゴールド割',
       summary: '12月1日に対象機種を追加。ゴールドカードと機種変更の条件を満たすと、機種ごとの割引を受けられます。',
       facts: [['対象機種ごとの区分', '最大5,500円／16,500円'], ['iPhone Duo', '最大27,500円'], ['今の端末', '利用4カ月目以降']],
@@ -103,6 +116,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'au-denki', brand: 'au・UQ', category: 'energy', updated: launch, start: launch,
+      type: 'campaign', topics: ['electricity', 'au', 'uq'],
       title: 'auでんきポイントアップ',
       summary: '同じグループの対象回線が2回線以上なら、電気料金に応じたPontaポイントが増えます。',
       facts: [['上乗せの上限', '+4%'], ['基本分を含む上限', '5%'], ['請求への反映', '2027年2月分から']],
@@ -118,6 +132,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'netflix', brand: 'au・UQ', category: 'service', updated: launch, start: launch, end: '2027-03-31',
+      type: 'campaign', topics: ['au', 'uq'],
       title: 'Netflixおトク割',
       summary: 'au・UQからNetflixに加入すると、広告つきスタンダードの月890円相当が最大5カ月割引になります。',
       facts: [['受付終了', '2027年3月31日'], ['割引対象の利用分', '2027年4月30日まで'], ['対象プランの割引例', '月890円相当']],
@@ -133,6 +148,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'uq-parent', brand: 'UQ mobile', category: 'family', updated: launch, start: '2026-11-19',
+      type: 'campaign', topics: ['uq'],
       title: 'UQ親子応援割',
       summary: '対象のお子さんと家族のスマホ料金を月1,100円割引。家族一人ひとりに対象プランの申込みが必要です。',
       facts: [['子どもの年齢', '申込時5〜18歳'], ['料金割引', '月1,100円 × 最大12カ月'], ['申込先', '対象のUQプラン']],
@@ -147,6 +163,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'ahamo', brand: 'ahamo・LINEMO', category: 'compare', updated: launch, start: launch, event: '料金改定',
+      type: 'plan', topics: ['other'],
       title: 'ahamoの新料金とLINEMO比較',
       summary: 'ahamoは12月から使った容量で3段階。LINEMOベストプランVは30GB・月2,970円です。',
       facts: [['ahamo・40GBまで', '月3,135円'], ['60GBまで', '月4,125円'], ['120GBまで', '月5,115円']],
@@ -160,6 +177,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'ymobile-parent', brand: 'Y!mobile', category: 'compare', updated: '2026-11-18', start: '2026-11-18',
+      type: 'campaign', topics: ['other'],
       title: 'ワイモバ親子割 2026–2027',
       summary: '5〜18歳の使用者とその家族を対象に、シンプル3 M／Lが月1,100円割引。',
       sections: [
@@ -172,6 +190,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'hokkaido-internet', brand: '北海道', category: 'internet', updated: launch,
+      type: 'knowledge', topics: ['hikari', 'au', 'uq'],
       title: '北海道の自宅ネットとセット割',
       summary: '自宅の郵便番号・建物・現在のネット契約を聞き、光回線の提供可否とスマホ割引をそれぞれ確認。',
       sections: [
@@ -184,6 +203,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'uq-intro', brand: 'UQ mobile', category: 'service', updated: launch, start: '2026-07-01',
+      type: 'campaign', topics: ['uq'],
       title: 'UQ紹介キャンペーン',
       summary: '条件を満たす紹介1回線ごとに、紹介した人へau PAY 残高5,000円相当。月4回線まで。',
       facts: [['1回線ごと', '5,000円相当'], ['上限', '月20,000円相当'], ['還元先', '紹介した人']],
@@ -197,6 +217,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'reading-a-quote', brand: '接客の基本', category: 'basics', updated: launch,
+      type: 'knowledge', topics: ['au', 'uq', 'card'],
       title: '見積もりの読み方｜請求・還元・終了後',
       summary: '見積もりは「いま払う金額」「あとで戻る金額」「割引が終わった後」の順で伝えると分かりやすくなります。',
       sections: [
@@ -209,6 +230,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'energy-support', brand: '北海道', category: 'energy', updated: launch, start: launch, end: '2027-02-28', event: '対象利用期間',
+      type: 'campaign', topics: ['electricity', 'gas'],
       title: '冬の電気・ガス料金の負担軽減',
       summary: '北海道のauでんきや「ほくでんガス for au」も、2026年12月〜2027年2月利用分に国の負担軽減が適用されます。',
       sections: [
@@ -221,6 +243,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'au-5g-archive', brand: 'au', category: 'device', updated: launch, start: '2020-12-01', end: '2026-11-30',
+      type: 'campaign', topics: ['au'],
       title: '5G機種変更おトク割',
       summary: '2026年11月30日に終了。12月からの機種変更は、利用中の期間・カードの条件・対象機種を改めて確認します。',
       sources: [['au公式｜2026年11月30日終了のお知らせ', 'https://www.au.com/mobile/campaign/5g-otoku/']],
@@ -228,6 +251,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'ahamo-november', brand: 'ahamo', category: 'compare', updated: '2026-11-30', end: '2026-11-30', event: '対象利用期間',
+      type: 'campaign', topics: ['other'],
       title: 'ahamo データ増量おためしキャンペーン',
       summary: '2026年11月末までの一時増量。月2,970円で国内40GB、海外は最大30GBでした。',
       sections: [['12月の切替', '12月1日に段階制へ改定。40GBまでの基本料金は月3,135円となり、海外の上限は最大40GBです。']],
@@ -236,6 +260,7 @@ const ReearningContent = (() => {
     },
     {
       id: 'ymobile-previous', brand: 'Y!mobile', category: 'compare', updated: '2026-06-01', start: '2025-11-13', end: '2026-06-01',
+      type: 'campaign', topics: ['other'],
       title: 'ワイモバ親子割 2025–2026',
       summary: '前年度の親子割は2026年6月1日に受付終了。適用中の旧契約を確認するときに参照します。',
       sources: [['Y!mobile公式｜前年度の受付終了', 'https://www.ymobile.jp/info/press/2026/26041001.html']],
@@ -253,7 +278,7 @@ const ReearningContent = (() => {
     return article.end || article.start ? 'active' : 'guide';
   }
 
-  return { articles, japanDate, status };
+  return { articles, types, topics, japanDate, status };
 })();
 
 if (typeof module !== 'undefined') module.exports = ReearningContent;

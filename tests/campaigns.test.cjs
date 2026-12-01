@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { articles, japanDate, status } = require('../campaigns.js');
+const { articles, types, topics, japanDate, status } = require('../campaigns.js');
 const find = id => articles.find(article => article.id === id);
 
 test('all articles have one or more official sources, unique IDs, and valid question choices', () => {
@@ -19,6 +19,19 @@ test('all articles have one or more official sources, unique IDs, and valid ques
       assert.equal(new Set(choices).size, choices.length, article.id);
     }
   }
+});
+
+test('campaigns and guides have valid categories, including material relevant to multiple themes', () => {
+  for (const article of articles) {
+    assert.ok(Object.hasOwn(types, article.type), article.id);
+    assert.ok(article.topics.length > 0, article.id);
+    assert.equal(new Set(article.topics).size, article.topics.length, article.id);
+    for (const topic of article.topics) assert.ok(Object.hasOwn(topics, topic), article.id);
+  }
+  assert.equal(find('ahamo').type, 'plan');
+  assert.equal(find('ahamo-november').type, 'campaign');
+  assert.deepEqual(find('uq-gold').topics, ['uq', 'card']);
+  assert.deepEqual(find('energy-support').topics, ['electricity', 'gas']);
 });
 
 test('campaigns close after the final date in Japan and before the next day elsewhere', () => {

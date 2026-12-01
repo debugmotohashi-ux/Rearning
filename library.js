@@ -1,7 +1,7 @@
 'use strict';
 
 const ReearningLibrary = (() => {
-  const { articles, japanDate, status } = ReearningContent;
+  const { articles, types, topics, japanDate, status } = ReearningContent;
   const categories = {
     family: '家族・学割', price: '料金・カード', device: '機種変更',
     energy: 'でんき・ガス', internet: '自宅ネット', compare: '他社比較',
@@ -29,6 +29,12 @@ const ReearningLibrary = (() => {
     save: '<path d="M6 4h12v17l-6-4-6 4z"/>'
   };
   const pageNames = { home: ['home', '新着'], learn: ['book', '教材を探す'], test: ['check', '確認問題'], archive: ['archive', '期限切れ'], profile: ['user', '学習記録'] };
+  const typeIcons = { plan: ['device', 'device'], campaign: ['calendar', 'price'], knowledge: ['book', 'internet'], service: ['check', 'energy'] };
+  const filterGroups = {
+    type: { label: '情報の種類', options: types },
+    topic: { label: 'テーマ', options: topics }
+  };
+  const listOrders = { type: '種類別', topic: 'テーマ別', flat: '一覧' };
   const saveKey = 'rearning_bookmarks_v1';
   const quizKey = 'rearning_campaign_answers_v1';
   let catalog;
@@ -77,7 +83,7 @@ const ReearningLibrary = (() => {
   function normalize(text) {
     return text.normalize('NFKC').toLowerCase()
       .replace(/[ァ-ヶ]/g, letter => String.fromCharCode(letter.charCodeAt(0) - 0x60))
-      .replace(/[\s・･,，−–—ー\-・／/]/g, '');
+      .replace(/[\s・･,，:−–—ー\-／/]/g, '');
   }
 
   const aliases = {
@@ -125,6 +131,45 @@ const ReearningLibrary = (() => {
   const repairSource = ['au公式｜故障・紛失時の対応', 'https://www.au.com/support/service/mobile/trouble/breakdown-loss/'];
   const sourcesFor = (title, fallback) => [topicSources[title] || fallback].filter(Boolean);
 
+  const termTopics = {
+    '請求グループ': ['au', 'uq'],
+    '家族割グループ': ['au', 'uq'],
+    '割引グループ': ['au', 'uq'],
+    '家族割プラス': ['au'],
+    '家族セット割': ['uq'],
+    '自宅セット割': ['uq', 'electricity'],
+    '自宅セット割（でんきコース）': ['uq', 'electricity'],
+    'auスマートバリュー': ['au'],
+    'au PAYカードお支払い割': ['au', 'uq', 'card'],
+    'データくりこし': ['uq'],
+    'Pontaパス': ['au', 'uq'],
+    'マネ活': ['au', 'card'],
+    '還元率': ['card'],
+    '年会費': ['card'],
+    '与信枠': ['card'],
+    '還元・特典（≠割引）': ['card', 'uq'],
+    'Pontaポイント': ['au', 'uq', 'card'],
+    'ダブルセットポイント': ['electricity', 'gas'],
+    'ケータイ補償': ['card', 'au']
+  };
+
+  const serviceTaxonomy = {
+    'auでんき（仕組みと基本）': { type: 'knowledge' },
+    'ほくでんガス for au': { topics: ['gas', 'electricity'] },
+    'au PAYゴールドカード': { topics: ['card', 'au', 'uq'] },
+    'au PAYカード（一般）': { topics: ['card', 'au', 'uq'] },
+    'au PAY・Pontaポイントの基礎': { type: 'knowledge' },
+    '本命は「ゴールドを取ること」': { type: 'knowledge' },
+    '他社クレカ比較の考え方': { type: 'knowledge' },
+    '他社でんき比較の考え方': { type: 'knowledge' },
+    '手続き名の整理': { type: 'service' },
+    'J:COM': { type: 'knowledge', topics: ['jcom'] },
+    'J:COM 料金（NET・TV）': { type: 'plan', topics: ['jcom'] },
+    'J:COM 割引（スタート割・青春割・セット割）': { type: 'campaign', topics: ['jcom'] },
+    'In My Room・分譲相対の料金': { type: 'plan', topics: ['jcom'] },
+    '案内の役割とコンプラ（最重要）': { type: 'knowledge' }
+  };
+
   function extractSources(html) {
     const node = document.createElement('template');
     node.innerHTML = html || '';
@@ -138,10 +183,12 @@ const ReearningLibrary = (() => {
     const c6 = CH6.init.catalog;
     const c7 = CH7.init.catalog;
     const items = [...articles];
-    const add = (id, group, item) => items.push({ id, ...group, ...item });
+    const add = (id, group, item) => items.push({ id, topics: [], ...group, ...item });
     c6.PLANS.forEach(p => {
       const category = /親子|U12|U18/.test(p.name) ? 'family' : 'price';
-      add('plan-' + qhash(p.name), { ch: 'ch6', tab: 'plans', category, brand: p.brand === 'uq' ? 'UQ mobile' : 'au' }, {
+      const type = p.src.endsWith('/ouenwari/') ? 'campaign' : 'plan';
+      const planTopics = /マネ活|ゴールド条件/.test(p.name) ? [p.brand, 'card'] : [p.brand];
+      add('plan-' + qhash(p.name), { ch: 'ch6', tab: 'plans', category, brand: topics[p.brand], type, topics: planTopics }, {
         title: p.name, summary: plain(p.one), checked: p.chk || c6.CHK, facts: [['データ容量・区分', p.gb]],
         legacy: () => c6.priceHTML(p.price) + specList(p.spec) + `<p>${p.pt}</p>${p.detail || ''}`,
         sources: [[p.brand === 'uq' ? 'UQ公式｜料金・条件' : 'au公式｜料金・条件', p.src]],
@@ -149,9 +196,9 @@ const ReearningLibrary = (() => {
       });
     });
     c6.OTHERS.carriers.forEach((carrier, index) => {
-      const group = { ch: 'ch6', tab: 'others', category: 'compare', brand: carrier.br, checked: carrier.chk || c6.CHK };
+      const group = { ch: 'ch6', tab: 'others', category: 'compare', brand: carrier.br, checked: carrier.chk || c6.CHK, topics: ['other'] };
       add('carrier-' + index, group, {
-        title: carrier.name, summary: plain(carrier.sub),
+        type: 'knowledge', title: carrier.name, summary: plain(carrier.sub),
         legacy: () => `<p>${carrier.pt || ''}</p>${carrier.detail || ''}${carrier.warn ? `<p class="rl-warning">${carrier.warn}</p>` : ''}`,
         sources: [[carrier.srcLabel || '公式｜料金プラン', carrier.src]],
         related: carrier.br === 'ワイモバ' ? ['ymobile-parent'] : carrier.br === 'ドコモ' ? ['ahamo'] : []
@@ -159,63 +206,75 @@ const ReearningLibrary = (() => {
       (carrier.plans || []).forEach((p, plan) => {
         if (p.n === 'ahamo' && articles.some(a => a.id === 'ahamo' && articleStatus(a) === 'active')) return;
         add(`carrier-${index}-plan-${plan}`, group, {
-          title: p.n, summary: plain(p.p), legacy: () => specList({ '容量': p.gb, [p.lowLabel || '割引後の例']: p.low, '割引の条件': p.disc, '補足': p.note }),
+          type: 'plan', title: p.n, summary: plain(p.p), legacy: () => specList({ '容量': p.gb, [p.lowLabel || '割引後の例']: p.low, '割引の条件': p.disc, '補足': p.note }),
           sources: [['公式｜料金・条件', p.src || carrier.src]]
         });
       });
     });
-    const common = { ch: 'ch6', category: 'basics', brand: '基礎' };
+    const common = { ch: 'ch6', category: 'basics', brand: '基礎', type: 'knowledge' };
     c6.GROUPS.forEach(g => add('group-' + qhash(g.name), { ...common, tab: 'groups' }, {
-      title: plain(g.name), summary: plain(g.desc), legacy: () => `<p>${g.sm}</p>`, sources: sourcesFor(g.name)
+      title: plain(g.name), summary: plain(g.desc), topics: termTopics[g.name], legacy: () => `<p>${g.sm}</p>`, sources: sourcesFor(g.name)
     }));
-    c6.CALL.forEach((c, index) => add('call-' + index, { ...common, tab: 'call', brand: c.brand === 'uq' ? 'UQ mobile' : 'au' }, {
+    c6.CALL.forEach((c, index) => add('call-' + index, { ...common, tab: 'call', brand: topics[c.brand], type: 'service', topics: [c.brand] }, {
       title: c.title, summary: '通話オプションの月額と対象の通話を確認。',
       legacy: () => `<ul>${c.rows.map(row => `<li><strong>${row[0]}</strong>　${row[1]}<br>${row[2]}</li>`).join('')}</ul><p>${c.note}</p>`,
       sources: [['公式｜通話オプション', c.brand === 'uq' ? c6.SRC.uqplan : c6.SRC.auplan]]
     }));
     c6.TERMS.forEach(t => add('plan-term-' + qhash(t.t), { ...common, tab: 'terms' }, {
-      title: t.t, summary: plain(t.d), legacy: () => `<p>${t.f}</p>`, sources: sourcesFor(t.t, ['au公式｜プランと料金の用語例', c6.SRC.auplan])
+      title: t.t, summary: plain(t.d), topics: termTopics[t.t] || [], legacy: () => `<p>${t.f}</p>`, sources: sourcesFor(t.t, ['au公式｜プランと料金の用語例', c6.SRC.auplan])
     }));
     c6.HISTORY.forEach((h, index) => add('history-' + index, { ...common, tab: 'hist' }, {
       title: h.era, summary: '携帯電話と通信技術の主な出来事。', legacy: () => specList(Object.fromEntries(h.items.map(item => [item.y, item.e])))
     }));
     for (const [group, entries] of Object.entries(c6.SERVICES)) {
       entries.forEach(s => add('phone-service-' + qhash(s.name), { ch: 'ch6', tab: 'svc', category: 'service', brand: 'au・UQ' }, {
+        type: 'service', topics: /Pontaパス|サブスクぷらすポイント|RCS/.test(s.name) ? ['au', 'uq'] : ['au'],
         title: s.name, summary: plain(s.d), facts: s.free ? [['利用区分', s.free]] : [],
         sources: sourcesFor(s.name, group === 'hosho' ? repairSource : ['au公式｜プラン付帯サービス', 'https://www.au.com/mobile/charge/smartphone/plan/service/'])
       }));
     }
     const mvno = c6.OTHERS.mvno;
     add('mno-mvno', { ch: 'ch6', tab: 'others', category: 'compare', brand: '基礎' }, {
-      title: 'MNOとMVNOの違い', summary: plain(mvno.desc),
+      type: 'knowledge', topics: ['other'], title: 'MNOとMVNOの違い', summary: plain(mvno.desc),
       legacy: () => specList(Object.fromEntries(mvno.rows.map(row => [row.t, row.v]))),
       sources: [['総務省｜携帯電話ポータルサイト', 'https://www.soumu.go.jp/menu_seisaku/ictseisaku/keitai_portal/']]
     });
     for (const [brand, plans] of Object.entries(c6.PASTPLANS)) {
-      plans.forEach((p, index) => add(`past-${brand}-${index}`, { ch: 'ch6', tab: 'past', category: 'price', brand: brand === 'uq' ? 'UQ mobile' : 'au' }, {
+      plans.forEach((p, index) => add(`past-${brand}-${index}`, { ch: 'ch6', tab: 'past', category: 'price', brand: topics[brand], type: 'plan', topics: [brand] }, {
         title: p.n, summary: p.d, closed: p.e, legacy: () => specList({ '当時の容量': p.gb, '現在の比較候補': p.now }),
         sources: [['公式｜現在の比較候補', p.src]]
       }));
     }
-    const serviceGroups = { ovlist: ['ov', 'basics'], cardlist: ['card', 'price'], energylist: ['energy', 'energy'],
-      netbaselist: ['netbase', 'internet'], netlist: ['net', 'internet'], banklist: ['bank', 'price'],
-      ocardlist: ['ocard', 'compare'], oenergylist: ['oenergy', 'energy'] };
-    for (const [list, [tab, category]] of Object.entries(serviceGroups)) {
+    const serviceGroups = {
+      ovlist: ['ov', 'basics', 'knowledge', []],
+      cardlist: ['card', 'price', 'service', ['card']],
+      energylist: ['energy', 'energy', 'service', ['electricity']],
+      netbaselist: ['netbase', 'internet', 'knowledge', []],
+      netlist: ['net', 'internet', 'service', []],
+      banklist: ['bank', 'price', 'knowledge', ['au']],
+      ocardlist: ['ocard', 'compare', 'service', ['card']],
+      oenergylist: ['oenergy', 'energy', 'plan', ['electricity']]
+    };
+    for (const [list, [tab, category, type, groupTopics]] of Object.entries(serviceGroups)) {
       c7.CARDS[list].forEach(c => {
         const links = extractSources(c.src);
         const fallback = category === 'internet' ? internetSource : category === 'price' || tab === 'ocard' ? cardSource : null;
-        add(`service-${tab}-${qhash(c.t)}`, { ch: 'ch7', tab, category, brand: 'サービス' }, {
+        add(`service-${tab}-${qhash(c.t)}`, { ch: 'ch7', tab, category, brand: 'サービス', type, topics: groupTopics }, {
+          ...serviceTaxonomy[c.t],
           title: c.t, summary: plain(c.lead || c.sub), legacy: () => c7.cardBody({ ...c, lead: '', src: '' }),
           sources: links.length ? links : sourcesFor(c.t, fallback)
         });
       });
     }
     c7.HP_CARDS.forEach(c => add('hikari-' + c.id, { ch: 'ch7', tab: 'net', category: 'internet', brand: 'auひかりプラス' }, {
+      type: { prices: 'plan', discounts: 'campaign', apply: 'service', wifi: 'service' }[c.id] || 'knowledge',
+      topics: c.id === 'gold' ? ['hikari', 'card'] : ['hikari'],
       title: 'auひかりプラス｜' + c.t, summary: plain(c.lead || c.sub), legacy: () => (c.html || '') + c7.cardBody({ ...c, lead: '', src: '' }),
       sources: extractSources(c.src)
     }));
     c7.TERMS.forEach(t => add('service-term-' + qhash(t.t), { ch: 'ch7', tab: 'terms', category: 'basics', brand: '用語' }, {
-      title: t.t, summary: plain(t.d), sources: sourcesFor(t.t, /ONU|ルーター|プロバイダ|光コラボ|新規申込|転用|事業者変更|回線再利用|シェアド|VDSL|固定代替/.test(t.t) ? internetSource : null)
+      type: 'knowledge', topics: termTopics[t.t] || [], title: t.t, summary: plain(t.d),
+      sources: sourcesFor(t.t, /ONU|ルーター|プロバイダ|光コラボ|新規申込|転用|事業者変更|回線再利用|シェアド|VDSL|固定代替/.test(t.t) ? internetSource : null)
     }));
     return items;
   }
@@ -251,6 +310,7 @@ const ReearningLibrary = (() => {
       <span class="rl-meta-date">${date}</span></div>
       <h3><a href="#article/${a.id}">${escape(a.title)}</a></h3>
       <p>${escape(a.summary)}</p>
+      ${options.labels ? `<div class="rl-item-labels">${[types[a.type], ...a.topics.map(t => topics[t]).filter(t => t !== a.brand)].map(label => `<span>${escape(label)}</span>`).join('')}</div>` : ''}
       ${options.facts && a.facts?.length ? `<div class="rl-item-fact"><strong>${escape(a.facts[0][1])}</strong> <span>${escape(a.facts[0][0])}</span></div>` : ''}
     </article>`;
   }
@@ -290,8 +350,22 @@ const ReearningLibrary = (() => {
         <p>キャンペーンの条件、料金の見積もり、公式案内をまとめて確認。</p>
         ${searchForm('', true)}
       </section>
-      <section class="rl-categories" aria-label="カテゴリから探す">
-        ${Object.entries(categories).map(([key, label]) => `<a class="tone-${key}" href="${route('learn', { category: key })}"><span>${icon(key)}</span>${label}</a>`).join('')}
+      <section class="rl-category-board" aria-label="カテゴリから探す">
+        <div class="rl-category-row">
+          <h2>情報の種類</h2>
+          <div class="rl-categories">
+            ${Object.entries(types).map(([key, label]) => {
+              const [symbol, tone] = typeIcons[key];
+              return `<a class="tone-${tone}" href="${route('learn', { type: key })}"><span class="rl-item-icon">${icon(symbol)}</span>${label}</a>`;
+            }).join('')}
+          </div>
+        </div>
+        <div class="rl-category-row">
+          <h2>テーマ</h2>
+          <div class="rl-categories rl-category-topics">
+            ${Object.entries(topics).map(([key, label]) => `<a href="${route('learn', { topic: key })}">${label}</a>`).join('')}
+          </div>
+        </div>
       </section>
       <div class="rl-columns">
         <section aria-labelledby="updates-title">
@@ -319,42 +393,75 @@ const ReearningLibrary = (() => {
   function searchable(a) {
     if (!a.searchText) {
       const body = a.legacy?.();
-      const fields = [a.title, a.brand, a.summary, categories[a.category], aliases[a.id], ...(a.facts || []).flat(), ...(a.sections || []).flat(), body && plain(body)];
+      const fields = [a.title, a.brand, a.summary, categories[a.category], types[a.type], ...a.topics.map(t => topics[t]), aliases[a.id],
+        ...(a.facts || []).flat(), ...(a.sections || []).flat(), body && plain(body)];
       a.searchText = normalize(fields.filter(Boolean).join(' '));
     }
     return a.searchText;
   }
 
+  function resultGroups(articles, order, topic) {
+    if (order === 'type') {
+      return Object.entries(types).map(([key, label]) => [label, articles.filter(a => a.type === key)]);
+    }
+    if (topic) return [[topics[topic], articles]];
+    const byTopic = Object.entries(topics).map(([key, label]) => [label, articles.filter(a => a.topics.includes(key))]);
+    return [...byTopic, ['共通知識・その他', articles.filter(a => a.topics.length === 0)]];
+  }
+
   function renderList(v, params, archive) {
     const view = archive ? 'archive' : 'learn';
-    const selection = { q: params.get('q') || '', category: params.get('category') || '', saved: !archive && params.get('saved') === '1' ? '1' : '' };
+    const getFilter = (key, options) => Object.hasOwn(options, params.get(key)) ? params.get(key) : '';
+    const selection = {
+      q: params.get('q') || '',
+      type: getFilter('type', types),
+      topic: getFilter('topic', topics),
+      category: getFilter('category', categories),
+      order: getFilter('order', listOrders),
+      saved: !archive && params.get('saved') === '1' ? '1' : ''
+    };
     const saved = new Set(readStore(saveKey, []));
     const limits = 24;
     let shown = limits;
     v.innerHTML = `<div class="rl-page">
       <header class="rl-page-heading"><h1>${archive ? '期限切れ' : '教材を探す'}</h1>
-        <p>${archive ? '受付や対象期間が終了した施策・旧プランを確認できます。' : '施策名や気になる言葉を入力すると、本文も検索できます。'}</p>
+        <p>${archive ? '受付や対象期間が終了した施策・旧プランを確認できます。' : 'キーワード、情報の種類、テーマを組み合わせて探せます。'}</p>
       </header>
       <div class="rl-list-controls">
         ${searchForm(selection.q)}
-        <div class="rl-filters" role="group" aria-label="教材のカテゴリ">
-          ${[['', 'すべて'], ...Object.entries(categories)].map(([key, label]) => `<button type="button" data-category="${key}">${label}</button>`).join('')}
+        ${Object.entries(filterGroups).map(([field, {label, options}]) => `<fieldset class="rl-filter-group">
+          <legend>${label}</legend>
+          <div class="rl-filters">${[['', 'すべて'], ...Object.entries(options)].map(([value, title]) => `<button type="button" data-filter="${field}" data-value="${value}">${title}</button>`).join('')}</div>
+        </fieldset>`).join('')}
+        <div class="rl-filters rl-filter-actions">
+          ${selection.category ? `<button type="button" data-category-clear aria-label="${categories[selection.category]} の絞り込みを解除">${categories[selection.category]} ×</button>` : ''}
           ${archive ? '' : `<button type="button" data-saved>${icon('save')} 保存済み</button>`}
+          <button type="button" data-reset hidden>絞り込みを解除</button>
         </div>
       </div>
-      <div class="rl-section-heading"><h2>${archive ? '終了した情報' : '教材一覧'}</h2><p class="rl-result-count" role="status"></p></div>
-      <div class="rl-grid rl-results"></div>
+      <div class="rl-section-heading rl-list-heading">
+        <div><h2>${archive ? '終了した情報' : '教材一覧'}</h2><p class="rl-result-count" role="status"></p></div>
+        <div class="rl-filters rl-list-order" role="group" aria-label="教材一覧の並べ方">
+          ${Object.entries(listOrders).map(([order, label]) => `<button type="button" data-order="${order}">${label}</button>`).join('')}
+        </div>
+      </div>
+      <div class="rl-results"></div>
       <button type="button" class="rl-button rl-more" hidden>もっと表示</button>
     </div>`;
     const output = v.querySelector('.rl-results');
     const more = v.querySelector('.rl-more');
     const input = v.querySelector('#catalog-search');
+    const tiles = entries => entries.map(a => card(a, {labels: true})).join('');
     function renderResults() {
       const tokens = selection.q.split(/\s+/).map(normalize).filter(Boolean);
       const match = catalog.filter(a => {
         const expired = articleStatus(a, dateShown) === 'expired';
         const eligible = selection.saved ? saved.has(a.id) : expired === archive;
-        return eligible && (!selection.category || a.category === selection.category) && tokens.every(token => searchable(a).includes(token));
+        return eligible &&
+          (!selection.type || a.type === selection.type) &&
+          (!selection.topic || a.topics.includes(selection.topic)) &&
+          (!selection.category || a.category === selection.category) &&
+          tokens.every(token => searchable(a).includes(token));
       });
       if (tokens.length) {
         const priority = a => tokens.reduce((sum, token) => sum + (normalize(a.title + ' ' + (aliases[a.id] || '')).includes(token) ? 1 : 0), 0);
@@ -362,11 +469,27 @@ const ReearningLibrary = (() => {
       } else if (archive) {
         match.sort((a, b) => (b.end || '').localeCompare(a.end || ''));
       }
-      v.querySelectorAll('[data-category]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.category === selection.category && !selection.saved)));
+      v.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === selection[b.dataset.filter])));
       v.querySelector('[data-saved]')?.setAttribute('aria-pressed', String(Boolean(selection.saved)));
+      const oldCategory = v.querySelector('[data-category-clear]');
+      if (oldCategory) oldCategory.hidden = !selection.category;
+      v.querySelector('[data-reset]').hidden = !(selection.type || selection.topic || selection.category || selection.saved);
       v.querySelector('.rl-result-count').textContent = `${match.length}件`;
-      output.innerHTML = match.slice(0, shown).map(a => card(a)).join('') || '<div class="rl-empty"><h3>該当する教材がありません</h3><p>別の言葉で検索するか、絞り込みを解除してください。</p></div>';
-      more.hidden = shown >= match.length;
+      const order = selection.order || (selection.q || archive ? 'flat' : 'type');
+      v.querySelectorAll('[data-order]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.order === order)));
+      if (match.length === 0) {
+        output.innerHTML = '<div class="rl-empty"><h3>該当する教材がありません</h3><p>別の言葉で検索するか、絞り込みを解除してください。</p></div>';
+      } else if (order === 'flat') {
+        output.innerHTML = `<div class="rl-grid">${tiles(match.slice(0, shown))}</div>`;
+      } else {
+        const groups = resultGroups(match, order, selection.topic).filter(([, entries]) => entries.length);
+        const open = groups.length === 1 || selection.q || selection.type || selection.topic || selection.category || selection.saved;
+        output.innerHTML = groups.map(([label, entries]) => `<details class="rl-result-group"${open ? ' open' : ''}>
+          <summary><span>${escape(label)}</span><span class="rl-group-count">${entries.length}件</span></summary>
+          <div class="rl-grid">${tiles(entries)}</div>
+        </details>`).join('');
+      }
+      more.hidden = order !== 'flat' || shown >= match.length;
       lastList = route(view, selection);
     }
     function update(values) {
@@ -376,8 +499,15 @@ const ReearningLibrary = (() => {
       renderResults();
     }
     wireSearch(v, q => update({ q }), q => update({ q }));
-    v.querySelectorAll('[data-category]').forEach(b => b.addEventListener('click', () => update({ category: b.dataset.category, saved: '' })));
-    v.querySelector('[data-saved]')?.addEventListener('click', () => update({ saved: selection.saved ? '' : '1', category: '' }));
+    v.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => update({ [b.dataset.filter]: b.dataset.value, category: '' })));
+    v.querySelectorAll('[data-order]').forEach(b => b.addEventListener('click', () => update({ order: b.dataset.order })));
+    v.querySelector('[data-saved]')?.addEventListener('click', () => update({ saved: selection.saved ? '' : '1' }));
+    const clearAndFocus = values => {
+      update(values);
+      v.querySelector('[data-filter="type"][data-value=""]').focus();
+    };
+    v.querySelector('[data-category-clear]')?.addEventListener('click', () => clearAndFocus({ category: '' }));
+    v.querySelector('[data-reset]').addEventListener('click', () => clearAndFocus({ type: '', topic: '', category: '', saved: '' }));
     more.addEventListener('click', () => {
       const previous = shown;
       shown += limits;
@@ -417,12 +547,17 @@ const ReearningLibrary = (() => {
     const sources = (a.sources || []).filter(([, url]) => url);
     const recorded = a.updated || a.checked;
     const related = (a.related || []).map(id => catalog.find(entry => entry.id === id)).filter(Boolean);
+    const categoryView = state === 'expired' ? 'archive' : 'learn';
     v.innerHTML = `<div class="rl-page rl-reading">
       <nav class="rl-breadcrumb" aria-label="現在位置"><a href="${escape(back)}">${state === 'expired' ? '期限切れ' : '教材一覧'}</a><span aria-hidden="true">/</span><span>${escape(categories[a.category])}</span></nav>
       <article class="rl-article tone-${a.category}">
         <header class="rl-article-header">
           <div class="rl-article-meta"><span class="rl-item-icon">${icon(a.category)}</span><span>${escape(a.brand)}</span><span class="rl-state ${state}">${a.event && state === 'active' ? escape(a.event) : statusLabels[state]}</span></div>
           <h1 id="article-title">${escape(a.title)}</h1>
+          <div class="rl-article-categories" role="group" aria-label="この教材のカテゴリ">
+            <a href="${route(categoryView, {type: a.type})}">${types[a.type]}</a>
+            ${a.topics.map(key => `<a href="${route(categoryView, {topic: key})}">${topics[key]}</a>`).join('')}
+          </div>
           <p class="rl-lead">${escape(a.summary)}</p>
           ${period(a) ? `<p class="rl-period">${icon('calendar')} <strong>${a.event || '受付・提供期間'}</strong> ${period(a)}</p>` : ''}
           <div class="rl-article-actions">

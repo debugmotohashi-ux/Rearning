@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const scripts = [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+const scripts = [...source.matchAll(/<script(?:\s+src="\.\/([^?"]+)[^"]*")?>([\s\S]*?)<\/script>/g)];
 const plain = x => JSON.parse(JSON.stringify(x));
 
 function chapter6(now = "2026-11-25T12:00:00+09:00") {
@@ -42,9 +42,9 @@ function reviewContext(initial = {}, failWrite = false) {
   return { ...context, values, aliases, writeCount: () => writes };
 }
 
-test('all inline scripts and service worker compile', () => {
-  assert.equal(scripts.length, 2);
-  for (const script of scripts) new vm.Script(script);
+test('all application scripts and service worker compile', () => {
+  assert.equal(scripts.length, 4);
+  for (const [, file, inline] of scripts) new vm.Script(file ? fs.readFileSync(path.join(root, file), 'utf8') : inline);
   new vm.Script(fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8'));
 });
 
@@ -194,7 +194,6 @@ test('ahamo card and quizzes switch exactly at 12/1 00:00 JST, with no duplicate
   const { qhash } = reviewContext();
   assert.equal(new Set(decSet.map(q => qhash(q.q))).size, 270);
   for (const q of decSet) assert.ok(q.o.length === 4 && typeof q.o[q.a] === 'string');
-  assert.match(fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8'), /v8-ahamo-oyakowari/);
 });
 
 test('old ahamo review is kept but does not surface a stale answer after cutover', () => {

@@ -1,85 +1,51 @@
-/* Rearning Service Worker - v2.0 offline cache */
-const CACHE_NAME = "rearning-v2-0-offline-cache-v8-ahamo-oyakowari";
-
-const CORE_ASSETS = [
-  "./",
-  "./index.html",
-  "./manifest.webmanifest",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./apple-touch-icon.png",
-  "./favicon-32.png"
+/* Rearning offline app shell */
+const CACHE_PREFIX = 'rearning-';
+const CACHE_NAME = 'rearning-hokkaido-v3.0.0';
+const scope = new URL(self.registration.scope);
+const assetPaths = [
+  'index.html',
+  'rearning.css?v=3.0.0',
+  'campaigns.js?v=3.0.0',
+  'library.js?v=3.0.0',
+  'manifest.webmanifest',
+  'icon-192.png',
+  'icon-512.png',
+  'apple-touch-icon.png',
+  'favicon-32.png'
 ];
+const urls = new Set(assetPaths.map(path => new URL(path, scope).href));
+const index = new URL('index.html', scope).href;
 
-self.addEventListener("install", function(event) {
-  self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(function(cache) {
-        return cache.addAll(CORE_ASSETS);
-      })
-      .catch(function(err) {
-        console.warn("Rearning SW install cache failed", err);
-      })
-  );
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll([...urls].map(url => new Request(url, { cache: 'reload' })));
+    await self.skipWaiting();
+  })());
 });
 
-self.addEventListener("activate", function(event) {
-  event.waitUntil(
-    caches.keys().then(function(keys) {
-      return Promise.all(
-        keys
-          .filter(function(key) { return key !== CACHE_NAME; })
-          .map(function(key) { return caches.delete(key); })
-      );
-    }).then(function() {
-      return self.clients.claim();
-    })
-  );
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
 
-self.addEventListener("fetch", function(event) {
-  if (event.request.method !== "GET") return;
-
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  if (url.origin !== scope.origin) return;
 
-  // Only handle same-origin requests.
-  if (url.origin !== self.location.origin) return;
-
-  // App shell: network first, then cache. This keeps updates easier.
-  if (
-    event.request.mode === "navigate" ||
-    url.pathname.endsWith("/") ||
-    url.pathname.endsWith("/index.html")
-  ) {
-    event.respondWith(
-      fetch(event.request)
-        .then(function(response) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(function(cache) {
-            cache.put("./index.html", copy);
-          });
-          return response;
-        })
-        .catch(function() {
-          return caches.match("./index.html");
-        })
-    );
-    return;
+  if (event.request.mode === 'navigate' && (url.pathname === scope.pathname || url.pathname === new URL(index).pathname)) {
+    event.respondWith(fetch(event.request).catch(async () => {
+      const cache = await caches.open(CACHE_NAME);
+      return (await cache.match(index)) || Response.error();
+    }));
+  } else if (urls.has(url.href)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      return (await cache.match(event.request)) || fetch(event.request);
+    })());
   }
-
-  // Static assets: cache first, then network.
-  event.respondWith(
-    caches.match(event.request).then(function(cached) {
-      if (cached) return cached;
-      return fetch(event.request).then(function(response) {
-        if (!response || response.status !== 200) return response;
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(function(cache) {
-          cache.put(event.request, copy);
-        });
-        return response;
-      });
-    })
-  );
 });

@@ -1,29 +1,23 @@
-# Rearning UI v2.0 PWA Offline Release
+# Rearning
 
-## 追加内容
-- service-worker.js を追加
-- index.html に Service Worker 登録処理を追加
-- manifest.webmanifest の PWA設定を確認・補強
-- 画面上のバージョン表記はスタッフ展開用の v2.0 のまま
+北海道の店舗スタッフ向けの教材。ブラウザから検索・確認問題・期限切れの参照ができます。
 
-## できること
-- iOS / Android でホーム画面追加
-- 一度オンラインで開いた後、基本画面をオフラインでも開ける
-- 画像は index.html 埋め込み済みなので、画像フォルダ不要
+## ローカルで確認
 
-## GitHub配置
-GitHubの Reearning / public / に以下を置いてください。
+リポジトリ直下で起動して、http://127.0.0.1:8765/ を開きます。
 
-public/
-  index.html
-  service-worker.js
-  manifest.webmanifest
-  icon-192.png
-  icon-512.png
-  apple-touch-icon.png
-  favicon-32.png
+  python3 -m http.server 8765 --bind 127.0.0.1
 
-## 注意
-- 初回だけはオンラインで開いて、Service Workerにキャッシュさせる必要があります。
-- 反映後、古い表示が残る場合はオンラインで開き、Safari/ChromeまたはPWAを再読み込みしてください。学習記録を保つため、更新方法としてサイトデータ消去やPWAの削除・再追加は案内しません。
-- GitHub PagesなどHTTPS環境で動かしてください。
+既存の確認問題と新しい教材の検証は次のコマンドで実行できます。
+
+  node --test tests/*.test.cjs
+
+## キャンペーン教材の更新
+
+campaigns.js の教材に公式URLと確認日を記録します。受付最終日が決まっている場合は end に日本時間の日付（YYYY-MM-DD）を指定します。最終日を過ぎると、教材は自動で「期限切れ」に表示されます。Netflixのように受付と特典の期限が異なる場合、end は受付期限とし、特典の期限は本文に記載します。終了日未定の場合は、公式の終了告知を確認した時点で end を追加します。
+
+## GitHub Pages とオフライン利用
+
+index.html、campaigns.js、library.js、rearning.css、service-worker.js、manifest.webmanifest、アイコンをリポジトリ直下から配信します。教材やスタイルを更新するときは、HTML内のアセットのバージョン、Service WorkerのアセットURLとキャッシュ名を同時に更新します。
+
+オフライン利用には初回のオンライン読み込みが必要です。同じ公開URLでアプリを更新すると、学習記録はそのブラウザの保存領域から引き続き読み込まれます。更新時に古い表示が残る場合は、オンラインで開いて再読み込みします。
